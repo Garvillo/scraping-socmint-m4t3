@@ -1,0 +1,210 @@
+{% extends "scrap/base.html" %}
+
+{% block title %}Búsquedas{% endblock %}
+{% block card_width %}none{% endblock %}
+
+{% block extra_css %}
+        .layout { display: flex; gap: 1.25rem; align-items: flex-start; }
+        .submenu {
+            flex: 0 0 240px;
+            display: flex;
+            flex-direction: column;
+            gap: .35rem;
+        }
+        .submenu h2 { font-size: 1rem; margin: 0 0 .5rem; }
+        .submenu a {
+            display: block;
+            padding: .55rem .7rem;
+            border-radius: 8px;
+            text-decoration: none;
+            color: #1c1e21;
+            background: #f0f2f5;
+            font-size: .9rem;
+        }
+        .submenu a:hover { background: #e4e6eb; }
+        .submenu a.activo { background: #1877f2; color: #fff; }
+        .submenu .cadena { font-weight: 600; }
+        .submenu .detalle { font-size: .78rem; opacity: .8; }
+        .contenido { flex: 1; min-width: 0; }
+        .contenido h1 { margin: 0 0 .25rem; }
+        .contenido .sub { color: #65676b; font-size: .9rem; margin: 0 0 1rem; }
+        .cab-detalle {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .btn-analizar {
+            padding: .55rem 1rem;
+            font-weight: 600;
+            color: #fff;
+            background: #8250df;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-analizar:hover { background: #6f42c1; }
+        .acciones { display: flex; gap: .5rem; align-items: center; }
+        .btn-json {
+            padding: .55rem 1rem;
+            font-weight: 600;
+            color: #fff;
+            background: #1a7f64;
+            border-radius: 8px;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .btn-json:hover { background: #146a53; }
+        .resumen { margin: 0 0 1.25rem; }
+        .barra {
+            display: flex;
+            height: 14px;
+            border-radius: 7px;
+            overflow: hidden;
+            background: #e4e6eb;
+            margin-bottom: .5rem;
+        }
+        .barra .seg { height: 100%; }
+        .seg.pos, .pt.pos { background: #2e7d32; }
+        .seg.neg, .pt.neg { background: #c62828; }
+        .seg.neu, .pt.neu { background: #9aa0a6; }
+        .seg.sin, .pt.sin { background: #cfd3d7; }
+        .leyenda {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: .85rem;
+            color: #444;
+        }
+        .leyenda .pt {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            margin-right: .3rem;
+        }
+        .tabla-wrap { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+        th, td {
+            border: 1px solid #e4e6eb;
+            padding: .5rem .6rem;
+            text-align: left;
+            vertical-align: top;
+        }
+        th { background: #f0f2f5; white-space: nowrap; }
+        tbody tr:nth-child(even) { background: #fafbfc; }
+        td.op { max-width: 320px; }
+        td.num { text-align: right; white-space: nowrap; }
+        .sent-positivo { color: #2e7d32; font-weight: 600; }
+        .sent-negativo { color: #c62828; font-weight: 600; }
+        .sent-neutro { color: #616161; font-weight: 600; }
+        a.ver { color: #1877f2; text-decoration: none; }
+        a.ver:hover { text-decoration: underline; }
+        .vacio { color: #90949c; }
+        .sin-datos { color: #65676b; padding: 2rem 0; text-align: center; }
+{% endblock %}
+
+{% block content %}
+        <div class="layout">
+            <div class="submenu">
+                <h2>Búsquedas</h2>
+                {% for b in busquedas %}
+                    <a href="{% url 'busquedas_detalle' b.id %}"
+                       class="{% if seleccionada.id == b.id %}activo{% endif %}">
+                        <span class="cadena">{{ b.cadena }}</span>
+                        <span class="detalle">{{ b.sitio }} · {{ b.periodo }} · {{ b.num_entradas }} entrada{{ b.num_entradas|pluralize:"s" }}</span>
+                    </a>
+                {% empty %}
+                    <p class="vacio">Aún no hay búsquedas.</p>
+                {% endfor %}
+            </div>
+
+            <div class="contenido">
+                {% if seleccionada %}
+                    <div class="cab-detalle">
+                        <div>
+                            <h1>{{ seleccionada.cadena }}</h1>
+                            <p class="sub">
+                                {{ seleccionada.sitio }} · {{ seleccionada.periodo }}
+                                · {{ entradas|length }} entrada{{ entradas|length|pluralize:"s" }}
+                            </p>
+                        </div>
+                        <div class="acciones">
+                            <form method="post" action="{% url 'analizar_busqueda' seleccionada.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-analizar">🧠 Analizar sentimiento</button>
+                            </form>
+                            <a class="btn-json" href="{% url 'exportar_busqueda' seleccionada.id %}">⬇ Exportar JSON</a>
+                        </div>
+                    </div>
+
+                    {% if resumen.total %}
+                    <div class="resumen">
+                        <div class="barra">
+                            <div class="seg pos" style="width: {{ resumen.positivo_pct }}%"></div>
+                            <div class="seg neg" style="width: {{ resumen.negativo_pct }}%"></div>
+                            <div class="seg neu" style="width: {{ resumen.neutro_pct }}%"></div>
+                            <div class="seg sin" style="width: {{ resumen.sin_clasificar_pct }}%"></div>
+                        </div>
+                        <div class="leyenda">
+                            <span><i class="pt pos"></i> Positivas: <b>{{ resumen.positivo }}</b> ({{ resumen.positivo_pct }}%)</span>
+                            <span><i class="pt neg"></i> Negativas: <b>{{ resumen.negativo }}</b> ({{ resumen.negativo_pct }}%)</span>
+                            <span><i class="pt neu"></i> Neutras: <b>{{ resumen.neutro }}</b> ({{ resumen.neutro_pct }}%)</span>
+                            {% if resumen.sin_clasificar %}
+                                <span><i class="pt sin"></i> Sin clasificar: <b>{{ resumen.sin_clasificar }}</b> ({{ resumen.sin_clasificar_pct }}%)</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="tabla-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Fecha</th>
+                                    <th>Autor</th>
+                                    <th>Título</th>
+                                    <th>Opinión</th>
+                                    <th>Sentimiento</th>
+                                    <th>Likes</th>
+                                    <th>Coment.</th>
+                                    <th>Compart.</th>
+                                    <th>Visualiz.</th>
+                                    <th>Resp. empresa</th>
+                                    <th>Notas</th>
+                                    <th>Enlace</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for e in entradas %}
+                                <tr>
+                                    <td class="num">{{ forloop.counter }}</td>
+                                    <td>{{ e.fecha|default:"—" }}</td>
+                                    <td>{{ e.author|default:"—" }}</td>
+                                    <td>{{ e.titulo|default:"—" }}</td>
+                                    <td class="op">{{ e.opinion|default:"—" }}</td>
+                                    <td>
+                                        {% if e.sentimiento %}
+                                            <span class="sent-{{ e.sentimiento }}">{{ e.get_sentimiento_display }}</span>
+                                        {% else %}<span class="vacio">—</span>{% endif %}
+                                    </td>
+                                    <td class="num">{{ e.likes|default_if_none:"—" }}</td>
+                                    <td class="num">{{ e.comentarios|default_if_none:"—" }}</td>
+                                    <td class="num">{{ e.compartidos|default_if_none:"—" }}</td>
+                                    <td class="num">{{ e.visualizaciones|default_if_none:"—" }}</td>
+                                    <td>{{ e.respuesta_empresa|default:"—" }}</td>
+                                    <td>{{ e.notas_analista|default:"—" }}</td>
+                                    <td><a class="ver" href="{{ e.url }}" target="_blank" rel="noopener">abrir ↗</a></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="sin-datos">Todavía no hay búsquedas. Haz una búsqueda para empezar a guardarlas.</p>
+                {% endif %}
+            </div>
+        </div>
+{% endblock %}
